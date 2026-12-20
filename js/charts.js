@@ -7,6 +7,12 @@ export const COL = {
 };
 export function zoneHex(z) { return z === 'green' ? COL.green : (z === 'yellow' ? COL.yellow : COL.red); }
 export function zoneHexScore(score) { return zoneHex(zoneForScore(score)); }
+export function loadHexScore(score) {
+  if (score == null) return COL.sec;
+  if (score < 34) return COL.green;
+  if (score < 67) return COL.yellow;
+  return COL.red;
+}
 
 export function ring(score, color, size = 140, stroke = 12, caption = 'READINESS') {
   const r = (size - stroke) / 2;

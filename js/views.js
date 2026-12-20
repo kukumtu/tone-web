@@ -3,7 +3,7 @@ import {
   clamp, mean, baseline, fmt0, fmt1, fmt2, signed, escapeHTML as esc, zoneForScore, zoneLabel, icon as svgIcon
 } from './util.js';
 import {
-  COL, zoneHex, zoneHexScore, ring, sparkline, lineChart, readinessTrendChart, barChart,
+  COL, zoneHex, zoneHexScore, loadHexScore, ring, sparkline, lineChart, readinessTrendChart, barChart,
   radarChart, scatterChart, miniBar, deviationBars
 } from './charts.js';
 import {
@@ -71,10 +71,10 @@ export function renderHome(ctx) {
   const confColor = a.confidence === 'high' ? COL.green : (a.confidence === 'moderate' ? COL.yellow : COL.orange);
   const confLabel = a.confidence === 'high' ? 'High confidence' : (a.confidence === 'moderate' ? 'Moderate confidence' : 'Low confidence');
   const quick = [
-    ['ANS Balance', a.hrvRhrRatio != null ? fmt2(a.hrvRhrRatio) : '–', 'HRV/RHR', a.rsaIndex != null ? `RSA ${a.rsaIndex} · ${zoneLabel(a.hrvRhrRatioZone)}` : zoneLabel(a.hrvRhrRatioZone), COL.teal, 'wave', '#ans'],
-    ['Training Load', a.acwr != null ? fmt2(a.acwr) : '–', 'ACWR', a.acwr == null ? (a.acwrDays ? `Needs 7+ days (${a.acwrDays})` : 'Needs 7+ days') : (a.acwr < 0.8 ? 'Undertrained' : (a.acwr <= 1.3 ? 'Sweet spot' : (a.acwr <= 1.5 ? 'Caution' : 'High risk'))), COL.orange, 'flame', '#training'],
-    ['Recovery Debt', a.recoveryDebt != null ? `${a.recoveryDebt}` : '–', '/100', a.recoveryDebt == null ? 'No data' : (a.recoveryDebt < 34 ? 'Low debt' : (a.recoveryDebt < 67 ? 'Building' : 'High debt')), COL.yellow, 'battery', '#training'],
-    ['Sleep Regularity', a.sleepRegularity != null ? `${Math.round(a.sleepRegularity)}` : '–', '/100', a.sleepRegularity == null ? 'Needs 3+ nights' : (a.sleepRegularity >= 80 ? 'Very regular' : (a.sleepRegularity >= 60 ? 'Moderate' : 'Irregular')), COL.purple, 'bed', '#sleep']
+    ['ANS Balance', a.hrvRhrRatio != null ? fmt2(a.hrvRhrRatio) : '–', 'HRV/RHR', a.rsaIndex != null ? `RSA ${a.rsaIndex} · ${zoneLabel(a.hrvRhrRatioZone)}` : zoneLabel(a.hrvRhrRatioZone), a.hrvRhrRatio != null ? zoneHex(a.hrvRhrRatioZone) : COL.sec, 'wave', '#ans'],
+    ['Training Load', a.acwr != null ? fmt2(a.acwr) : '–', 'ACWR', a.acwr == null ? (a.acwrDays ? `Needs 7+ days (${a.acwrDays})` : 'Needs 7+ days') : (a.acwr < 0.8 ? 'Undertrained' : (a.acwr <= 1.3 ? 'Sweet spot' : (a.acwr <= 1.5 ? 'Caution' : 'High risk'))), a.acwr == null ? COL.sec : (a.acwr < 0.8 ? COL.yellow : (a.acwr <= 1.3 ? COL.green : (a.acwr <= 1.5 ? COL.yellow : COL.red))), 'flame', '#training'],
+    ['Recovery Debt', a.recoveryDebt != null ? `${a.recoveryDebt}` : '–', '/100', a.recoveryDebt == null ? 'No data' : (a.recoveryDebt < 34 ? 'Low debt' : (a.recoveryDebt < 67 ? 'Building' : 'High debt')), loadHexScore(a.recoveryDebt), 'battery', '#training'],
+    ['Sleep Regularity', a.sleepRegularity != null ? `${Math.round(a.sleepRegularity)}` : '–', '/100', a.sleepRegularity == null ? 'Needs 3+ nights' : (a.sleepRegularity >= 80 ? 'Very regular' : (a.sleepRegularity >= 60 ? 'Moderate' : 'Irregular')), a.sleepRegularity == null ? COL.sec : (a.sleepRegularity >= 80 ? COL.green : (a.sleepRegularity >= 60 ? COL.yellow : COL.red)), 'bed', '#sleep']
   ];
   return `
   ${a.anomalyFlags.length >= 2 ? card('Early warning signals', '', COL.orange, `<div class="row"><span class="row-icon">${svgIcon('warn', 15, COL.orange)}</span><span class="small-text">${esc(a.anomalyFlags.join(' · '))}</span></div>`) : ''}
@@ -114,7 +114,7 @@ export function renderANS(ctx) {
   const ratioColor = zoneHex(a.hrvRhrRatioZone);
   const ratioDelta = a.hrvRhrRatio != null && a.hrvRhrRatioBaseline ? (a.hrvRhrRatio - a.hrvRhrRatioBaseline) / a.hrvRhrRatioBaseline * 100 : null;
   const dropSeries = analysisTrend(ctx.analyses, key, 30, x => x.hrRecoveryDrop);
-  const strainColor = a.strainIndex != null ? zoneHexScore(a.strainIndex) : COL.sec;
+  const strainColor = loadHexScore(a.strainIndex);
   const strainLabel = a.strainIndex == null ? 'No data' : (a.strainIndex < 34 ? 'Calm' : (a.strainIndex < 67 ? 'Elevated' : 'Strained'));
   const rsaColor = zoneHex(a.rsaZone);
   const illnessColor = a.illnessRisk ? COL.red : (a.illnessStreak === 1 ? COL.yellow : COL.green);
@@ -167,7 +167,7 @@ export function renderAdvanced(ctx) {
   const para = a.parasympatheticScore;
   const paraColor = para != null ? zoneHexScore(para) : COL.sec;
   const load = a.sympatheticLoad;
-  const loadColor = load != null ? zoneHexScore(load) : COL.sec;
+  const loadColor = loadHexScore(load);
   const confColor = a.confidence === 'high' ? COL.green : (a.confidence === 'moderate' ? COL.yellow : COL.orange);
   return `
   ${card('Parasympathetic Recovery Score', 'Weighted HRV, resting HR, respiration and deep sleep — an alternative view of vagal recovery.', paraColor, para != null ? `
@@ -188,8 +188,8 @@ export function renderAdvanced(ctx) {
       </div>
     </div>
     <div class="mt-md stack-md">${a.sympatheticComponents.map(c => `<div>
-      <div class="between"><span class="semibold small-text">${esc(c.label)}</span><span class="small-text">${esc(c.valueText)} <span style="color:${zoneHexScore(c.load)};font-weight:800">${Math.round(c.load)}%</span></span></div>
-      ${miniBar(c.load, zoneHexScore(c.load), 7)}
+      <div class="between"><span class="semibold small-text">${esc(c.label)}</span><span class="small-text">${esc(c.valueText)} <span style="color:${loadHexScore(c.load)};font-weight:800">${Math.round(c.load)}%</span></span></div>
+      ${miniBar(c.load, loadHexScore(c.load), 7)}
       <div class="contrib-detail">${esc(c.detail)}</div></div>`).join('')}</div>` : emptyHint('Needs at least one nocturnal signal or intraday HR sample.'))}
   ${card('Readiness Confidence', 'Composite ANS and readiness metrics are marked low confidence until about 7–14 HRV nights are available.', confColor, `
     <div class="between baseline">
@@ -217,10 +217,10 @@ export function renderSleep(ctx) {
   const perfColor = perf != null ? zoneHexScore(perf) : COL.sec;
   const main = ctx.mainSleep(rec);
   const sri = a.sleepRegularity;
-  const sriColor = sri != null ? zoneHexScore(sri) : COL.sec;
+  const sriColor = sri == null ? COL.sec : (sri >= 80 ? COL.green : (sri >= 60 ? COL.yellow : COL.red));
   const gap = a.sleepRecoveryGap;
   const stressedSleep = (perf ?? 0) >= 80 && (a.physiologicalRecovery ?? 100) <= 60;
-  const gapColor = stressedSleep ? COL.orange : ((gap ?? 0) >= -10 ? COL.green : COL.yellow);
+  const gapColor = stressedSleep ? COL.orange : (Math.abs(gap ?? 0) >= 10 ? COL.yellow : COL.green);
   const stage = a.stageHR;
   const stageColor = a.remHRElevated ? COL.orange : COL.teal;
   const recentKeys = keysBetween(addDays(key, -6), key).reverse();
@@ -294,7 +294,7 @@ export function renderCardio(ctx) {
   const rhrBase = baseline(rhrPoints.map(p => p.value));
   const driftColor = a.rhrDriftUp ? COL.orange : COL.teal;
   const vo2Points = trendFor(ctx.days, key, 60, r => r.vo2max);
-  const trendColor = a.vo2maxTrend === 'rising' ? COL.green : (a.vo2maxTrend === 'falling' ? COL.red : COL.yellow);
+  const trendColor = a.vo2maxTrend === 'rising' ? COL.green : (a.vo2maxTrend === 'falling' ? COL.red : COL.teal);
   const maxHR = ctx.settings.maxHROverride > 0 ? ctx.settings.maxHROverride : 208 - 0.7 * ctx.settings.age;
   const rhr = rec.restingHR ?? 60;
   const reserve = Math.max(0, maxHR - rhr);
@@ -396,7 +396,7 @@ export function renderTraining(ctx) {
   const loads28 = analysisTrend(ctx.analyses, key, 28, x => x.dailyLoad).map(p => p.value);
   const avg7 = mean(loads7), avg28 = mean(loads28);
   const maxLoad = Math.max(avg7, avg28, 0.1);
-  const debtColor = a.recoveryDebt != null ? zoneHexScore(a.recoveryDebt) : COL.sec;
+  const debtColor = loadHexScore(a.recoveryDebt);
   const trendKeys = keysBetween(addDays(key, -29), key);
   const readyPoints = trendKeys.map(k => ctx.analyses[k]?.readiness != null ? { key: k, value: ctx.analyses[k].readiness } : null).filter(Boolean);
   const avg7Series = readyPoints.map(p => ({ key: p.key, value: averageReadiness(ctx.analyses, p.key, 7) })).filter(p => p.value != null);
@@ -420,8 +420,8 @@ export function renderTraining(ctx) {
       <div class="flex1"><div class="semibold">${a.recoveryDebt < 34 ? 'Low recovery debt' : (a.recoveryDebt < 67 ? 'Building recovery debt' : 'High recovery debt')}</div><div class="small-text mt-sm">0 = fully recovered, 100 = maximum modeled debt. Built from sleep debt, HRV suppression and RHR elevation relative to your baseline.</div></div>
     </div>
     <div class="stack-md mt-md">${a.debtComponents.map(c => `<div>
-      <div class="between small-text semibold"><span>${esc(c.label)} <span class="muted">${esc(c.valueText)}</span></span><span style="color:${zoneHexScore(c.severity)}">${Math.round(c.severity)}%</span></div>
-      ${miniBar(c.severity, zoneHexScore(c.severity), 7)}<div class="contrib-detail">${esc(c.detail)}</div></div>`).join('')}</div>` : emptyHint('Needs sleep or baseline recovery data to estimate recovery debt.'))}
+      <div class="between small-text semibold"><span>${esc(c.label)} <span class="muted">${esc(c.valueText)}</span></span><span style="color:${loadHexScore(c.severity)}">${Math.round(c.severity)}%</span></div>
+      ${miniBar(c.severity, loadHexScore(c.severity), 7)}<div class="contrib-detail">${esc(c.detail)}</div></div>`).join('')}</div>` : emptyHint('Needs sleep or baseline recovery data to estimate recovery debt.'))}
   ${card('Readiness Trend', 'Today’s readiness plotted against 7-day and 30-day averages, not just a single snapshot.', COL.teal, `
     ${statGrid([
       tile('Selected day', a.readiness != null ? `${a.readiness}` : '–', 'readiness', a.readiness != null ? zoneHexScore(a.readiness) : COL.sec, true),
@@ -446,7 +446,7 @@ export function renderViz(ctx) {
   const values = radarKeys.map(k => a.contributors.find(c => c.key === k)?.score ?? 0);
   const sparkRows = [
     ['HRV', 'ms', trendFor(ctx.days, key, 30, r => r.hrvRmssd), COL.teal],
-    ['Resting HR', 'bpm', trendFor(ctx.days, key, 30, r => r.restingHR), COL.red],
+    ['Resting HR', 'bpm', trendFor(ctx.days, key, 30, r => r.restingHR), COL.accent],
     ['Respiration', '/min', trendFor(ctx.days, key, 30, r => r.respiratoryRate), COL.accent],
     ['Sleep performance', '%', analysisTrend(ctx.analyses, key, 30, x => x.sleepPerformance), COL.purple],
     ['Activity', 'steps', trendFor(ctx.days, key, 30, r => r.steps), COL.green]
@@ -461,7 +461,7 @@ export function renderViz(ctx) {
   const compRows = [
     ['Readiness', '', analysisTrend(ctx.analyses, key, 30, x => x.readiness), COL.teal],
     ['HRV', 'ms', trendFor(ctx.days, key, 30, r => r.hrvRmssd), COL.teal],
-    ['Resting HR', 'bpm', trendFor(ctx.days, key, 30, r => r.restingHR), COL.red],
+    ['Resting HR', 'bpm', trendFor(ctx.days, key, 30, r => r.restingHR), COL.accent],
     ['Respiration', '/min', trendFor(ctx.days, key, 30, r => r.respiratoryRate), COL.accent],
     ['Sleep performance', '%', analysisTrend(ctx.analyses, key, 30, x => x.sleepPerformance), COL.purple],
     ['Steps', '', trendFor(ctx.days, key, 30, r => r.steps), COL.green]
